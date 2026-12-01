@@ -10,8 +10,8 @@ Page: `/radiant/`.
 ## Assistant tools
 
 The hub's assistant (e.g. the voice app) can read and set the five zone thermostats (Master
-Bedroom, Main Floor, Ski Room, Basement Master, Basement + Bunks). Both tools are offered in every
-mode (guest, dashboard and owner) when `radiant` is in the hub's `assistant_apps` setting
+Bedroom, Main Floor, Ski Room, Basement Master, Basement + Bunks). Both tools are offered to both
+roles (guest and admin) when `radiant` is in the hub's `assistant_apps` setting
 (Settings > Location > Assistant).
 
 | Tool | Params | Does |
@@ -25,10 +25,10 @@ downstairs/basement = both basement zones), `all` / the whole house, or several 
 commas. "Master" or "bedroom" alone is ambiguous and the tool asks which; misheard names
 ("bunk rum") match loosely.
 
-Limits: outside owner mode (guests, and the dashboard between stays; voice sessions are never
-owner) setpoints stay within `guest_min_c`-`guest_max_c` (default 18-24 °C) and move at most
-`guest_max_change_c` (default 3 °C) per request; a zone already outside the range is never pushed
-further out. Signed-in owners get the thermostat's full range (10-32 °C). The tools never touch
+Limits: for guests (anyone not signed in, during a stay or between stays) setpoints stay
+within `guest_min_c`-`guest_max_c` (default 18-24 °C) and move at most `guest_max_change_c`
+(default 3 °C) per request; a zone already outside the range is never pushed
+further out. Signed-in admins get the thermostat's full range (10-32 °C). The tools never touch
 the heat pumps, the AECO plant controller or any other climate entity, never change a
 thermostat's mode (a zone whose heat is off, or in eco, is reported and left alone) and never
 change away mode. The three limits are app settings (Settings page, admin only).

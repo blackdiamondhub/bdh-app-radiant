@@ -6,7 +6,7 @@
 controller or any other climate entity, and never a thermostat's mode
 (heat/off/eco) or the lodge's away mode.
 
-Outside owner mode (guests, and the dashboard between stays) setpoints stay
+For guests (anyone not signed in, during a stay or between stays) setpoints stay
 within the admin's guest range (``guest_min_c``-``guest_max_c``) and move at
 most ``guest_max_change_c`` per request; a zone already outside the range is
 never pushed further out, nor pulled the other way.
@@ -17,7 +17,7 @@ import re
 
 from bdh_sdk import ALL_MODES
 from bdh_sdk.ha import call_service, get_entity_states
-from bdh_sdk.plugins import OWNER
+from bdh_sdk.plugins import ADMIN, normalize_mode
 from bdh_sdk.settings import app_setting
 from bdh_sdk.tools import Tool, ToolError
 
@@ -271,7 +271,7 @@ def _int_setting(key, default):
 
 
 def guest_limits():
-    """(min, max, max change) for guest and dashboard sessions, from the app's settings."""
+    """(min, max, max change) for guest sessions, from the app's settings."""
     low = _int_setting("guest_min_c", GUEST_MIN)
     high = _int_setting("guest_max_c", GUEST_MAX)
     step = _int_setting("guest_max_change_c", GUEST_MAX_CHANGE)
@@ -284,7 +284,7 @@ def _snap(value):
     return round(value / cfg.SETPOINT_STEP) * cfg.SETPOINT_STEP
 
 
-def plan(current, *, temperature=None, change=None, owner=False, limits=None, zone_min=None, zone_max=None):
+def plan(current, *, temperature=None, change=None, admin=False, limits=None, zone_min=None, zone_max=None):
     """``(target, limit)`` for one zone: the setpoint to send and why it was cut short, if it was.
 
     ``limit`` is None, "max" (the most allowed), "min" (the least) or
@@ -295,7 +295,7 @@ def plan(current, *, temperature=None, change=None, owner=False, limits=None, zo
     low = max(cfg.SETPOINT_MIN, zone_min if zone_min is not None else cfg.SETPOINT_MIN)
     high = min(cfg.SETPOINT_MAX, zone_max if zone_max is not None else cfg.SETPOINT_MAX)
     limit = None
-    if not owner:
+    if not admin:
         g_low, g_high, g_step = limits or guest_limits()
         # Never push a zone further out of the guest range, nor pull it the other way.
         low, high = max(low, min(g_low, current)), min(high, max(g_high, current))
@@ -329,8 +329,8 @@ def _set(args, mode):
         raise ToolError("Say either a temperature to set (in °C) or how many degrees warmer or cooler.")
     if change is not None and change == 0:
         raise ToolError("Say how many degrees warmer (positive) or cooler (negative).")
-    owner = mode == OWNER
-    limits = None if owner else guest_limits()
+    admin = normalize_mode(mode) == ADMIN
+    limits = None if admin else guest_limits()
     if temperature is not None:
         temperature = _celsius(temperature)
     zones = resolve(args["zones"])
@@ -348,7 +348,7 @@ def _set(args, mode):
             why = "is in eco mode" if r["eco"] else "has a heat-cool range"
             skipped.append(f"{zone['name']} {why}, so it can't take a single setpoint")
             continue
-        target, limit = plan(r["tgt"], temperature=temperature, change=change, owner=owner, limits=limits,
+        target, limit = plan(r["tgt"], temperature=temperature, change=change, admin=admin, limits=limits,
                              zone_min=r["min"], zone_max=r["max"])
         if target == r["tgt"]:
             same.append((zone, target, limit))
@@ -404,8 +404,8 @@ def _zones_param(required):
 
 
 def tools(mode=None):
-    owner = mode == OWNER
-    low, high, step = (cfg.SETPOINT_MIN, cfg.SETPOINT_MAX, None) if owner else guest_limits()
+    admin = normalize_mode(mode) == ADMIN
+    low, high, step = (cfg.SETPOINT_MIN, cfg.SETPOINT_MAX, None) if admin else guest_limits()
     limits = f"{low:g}-{high:g} °C" + ("" if step is None else f", at most {step} degrees per request")
     return [
         Tool(

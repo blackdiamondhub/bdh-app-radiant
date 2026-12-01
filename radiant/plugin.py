@@ -59,7 +59,7 @@ spec = PluginSpec(
             minimum=0,
             maximum=10,
             unit="°C",
-            help="Most the assistant moves a guest's setpoint in one request. Signed-in owners "
+            help="Most the assistant moves a guest's setpoint in one request. Signed-in admins "
                  "get the thermostat's full range.",
         ),
     ),
