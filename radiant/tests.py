@@ -403,7 +403,7 @@ class AssistantToolTests(SimpleTestCase):
         self.assertFalse(tools["set_thermostat"].readonly or tools["set_thermostat"].confirm)
         self.assertTrue(all(t.modes == ALL_MODES for t in tools.values()))
         self.assertIn("18-24", tools["set_thermostat"].description)
-        self.assertIn("10-32", {t.id: t for t in assistant.tools(mode="owner")}["set_thermostat"].description)
+        self.assertIn("10-32", {t.id: t for t in assistant.tools(mode="admin")}["set_thermostat"].description)
         from .plugin import spec
         self.assertEqual((spec.tools, spec.run_tool), ("radiant.assistant.tools", "radiant.assistant.run_tool"))
 
@@ -482,12 +482,14 @@ class AssistantToolTests(SimpleTestCase):
         self.assertIn("Basement Master heat is turned off", text)
         self.assertNotIn("climate.basement_master", self.sent())
 
-    def test_owner_full_range(self):
-        self.assertEqual(self.set(zones="ski room", temperature=30, mode="owner"), "Ski Room set to 30°.")
-        self.assertEqual(self.set(zones="ski room", temperature=40, mode="owner"),
+    def test_admin_full_range(self):
+        self.assertEqual(self.set(zones="ski room", temperature=30, mode="admin"), "Ski Room set to 30°.")
+        self.assertEqual(self.set(zones="ski room", temperature=40, mode="admin"),
                          "Ski Room set to 32°, the most I can do.")
-        self.assertEqual(self.set(zones="ski room", temperature=5, mode="owner"),
+        self.assertEqual(self.set(zones="ski room", temperature=5, mode="admin"),
                          "Ski Room set to 10°, the lowest I can go.")
+        # A hub before SDK 0.57 says "owner".
+        self.assertEqual(self.set(zones="ski room", temperature=30, mode="owner"), "Ski Room set to 30°.")
 
     def test_bad_requests(self):
         from bdh_sdk.tools import ToolError
