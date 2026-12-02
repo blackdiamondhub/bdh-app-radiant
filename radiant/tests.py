@@ -488,8 +488,6 @@ class AssistantToolTests(SimpleTestCase):
                          "Ski Room set to 32°, the most I can do.")
         self.assertEqual(self.set(zones="ski room", temperature=5, mode="admin"),
                          "Ski Room set to 10°, the lowest I can go.")
-        # A hub before SDK 0.57 says "owner".
-        self.assertEqual(self.set(zones="ski room", temperature=30, mode="owner"), "Ski Room set to 30°.")
 
     def test_bad_requests(self):
         from bdh_sdk.tools import ToolError

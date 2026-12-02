@@ -17,7 +17,7 @@ import re
 
 from bdh_sdk import ALL_MODES
 from bdh_sdk.ha import call_service, get_entity_states
-from bdh_sdk.plugins import ADMIN, normalize_mode
+from bdh_sdk.plugins import ADMIN
 from bdh_sdk.settings import app_setting
 from bdh_sdk.tools import Tool, ToolError
 
@@ -329,7 +329,7 @@ def _set(args, mode):
         raise ToolError("Say either a temperature to set (in °C) or how many degrees warmer or cooler.")
     if change is not None and change == 0:
         raise ToolError("Say how many degrees warmer (positive) or cooler (negative).")
-    admin = normalize_mode(mode) == ADMIN
+    admin = mode == ADMIN
     limits = None if admin else guest_limits()
     if temperature is not None:
         temperature = _celsius(temperature)
@@ -404,7 +404,7 @@ def _zones_param(required):
 
 
 def tools(mode=None):
-    admin = normalize_mode(mode) == ADMIN
+    admin = mode == ADMIN
     low, high, step = (cfg.SETPOINT_MIN, cfg.SETPOINT_MAX, None) if admin else guest_limits()
     limits = f"{low:g}-{high:g} °C" + ("" if step is None else f", at most {step} degrees per request")
     return [
