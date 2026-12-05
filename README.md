@@ -1,6 +1,6 @@
 # bdh-app-radiant
 
-Black Diamond Hub app: radiant heating and heat-pump plant dashboard (Home Assistant). Moved out of
+Black Diamond Hub app: radiant heating and heat-pump plant status (Home Assistant). Moved out of
 [BlackDiamondHub](https://github.com/blackdiamondhub/BlackDiamondHub) and
 installed into the hub through the `blackdiamondhub.plugins` entry point
 (see [bdh-sdk](https://github.com/blackdiamondhub/bdh-sdk)).
