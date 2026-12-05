@@ -1,5 +1,6 @@
 import fnmatch
 import json
+import threading
 from datetime import datetime, timedelta, timezone as dt_tz
 from unittest.mock import patch
 
@@ -259,10 +260,42 @@ class BrokerTests(TestCase):
         resp = self.client.get(reverse("radiant"))
         self.assertEqual(resp.context["debounce_ms"], 3000)
 
+_LIVE_SERVER_LOCK = threading.Lock()
+
+
+def _one_request_at_a_time(handler_class):
+    """Wrap a live-server handler so requests run, and finish, one at a time."""
+    def make(app):
+        inner = handler_class(app)
+
+        def serve(environ, start_response):
+            with _LIVE_SERVER_LOCK:
+                response = inner(environ, start_response)
+                try:
+                    return list(response)
+                finally:
+                    close = getattr(response, "close", None)
+                    if close:
+                        close()
+        return serve
+    return make
+
+
 @tag('selenium')
 @override_settings(RADIANT_SETPOINT_DEBOUNCE_S=1.5)
 class RadiantBrowserTests(StaticLiveServerTestCase):
     """Fits the 1920x1080 hub screen and debounces Nest setpoint changes."""
+
+    # The test settings use an in-memory SQLite database, and Django's live
+    # server then shares ONE connection between its request threads. The page
+    # fires several requests at once (states, history, display load and
+    # heartbeat), and the hub keeps the CSRF secret in the session
+    # (CSRF_USE_SESSIONS), so every request reads and writes the session row.
+    # Interleaved on one connection, one request's transaction can commit or
+    # roll back another's session write: the page then holds a CSRF token for
+    # a session that no longer exists and the setpoint POST gets a 403
+    # (nothing sent). Serving one request at a time makes the connection safe.
+    static_handler = staticmethod(_one_request_at_a_time(StaticLiveServerTestCase.static_handler))
 
     @classmethod
     def setUpClass(cls):
@@ -312,6 +345,7 @@ class RadiantBrowserTests(StaticLiveServerTestCase):
 
     def test_setpoint_debounced_to_single_call(self):
         import time
+        from selenium.webdriver.common.by import By
         self._open("B")
         for _ in range(3):
             self._click("main_floor", 1)
@@ -322,6 +356,9 @@ class RadiantBrowserTests(StaticLiveServerTestCase):
         deadline = time.time() + 5
         while not self.call_service.called and time.time() < deadline:
             time.sleep(0.1)
+        # A rejected POST shows on the page's status line, not in call_service.
+        self.assertTrue(self.call_service.called,
+                        self.browser.find_element(By.ID, "rad-status").text)
         self.call_service.assert_called_once_with(
             "climate", "set_temperature", "climate.main_floor", {"temperature": 22.0})
 
